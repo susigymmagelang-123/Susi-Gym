@@ -1,0 +1,498 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3: Hardened global primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailKey(email) {
+      return email is string && email.size() >= 3 && email.size() <= 200;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapSuperAdmin() {
+      return isSignedIn() && request.auth.token.email == 'susigymmagelang@gmail.com';
+    }
+
+    function hasAdminDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function adminDoc() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+    }
+
+    function isActiveStaff() {
+      return isBootstrapSuperAdmin() || (
+        hasAdminDoc() &&
+        adminDoc().status == 'active' &&
+        adminDoc().role in ['super_admin', 'admin', 'kasir']
+      );
+    }
+
+    function isAdminOrSuper() {
+      return isBootstrapSuperAdmin() || (
+        hasAdminDoc() &&
+        adminDoc().status == 'active' &&
+        adminDoc().role in ['super_admin', 'admin']
+      );
+    }
+
+    function isSuperAdmin() {
+      return isBootstrapSuperAdmin() || (
+        hasAdminDoc() &&
+        adminDoc().status == 'active' &&
+        adminDoc().role == 'super_admin'
+      );
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'status', 'phone', 'photoUrl', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['super_admin', 'admin', 'kasir'] &&
+        data.status in ['active', 'inactive'] &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 2000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminInvite(data) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'status', 'invitedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'displayName', 'role', 'status', 'invitedBy', 'createdAt', 'updatedAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['super_admin', 'admin', 'kasir'] &&
+        data.status in ['pending', 'claimed', 'revoked'] &&
+        isValidId(data.invitedBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPackage(data) {
+      return data.keys().hasAll(['name', 'durationDays', 'price', 'isActive', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'durationDays', 'price', 'description', 'isActive', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 3650 &&
+        (data.price is int || data.price is float) && data.price >= 0 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 300)) &&
+        data.isActive is bool &&
+        isValidId(data.createdBy) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data) {
+      return data.keys().hasAll([
+          'memberCode', 'barcodeToken', 'fullName', 'nikMasked', 'gender', 'phone',
+          'registrationDate', 'packageId', 'packageName', 'durationDays', 'packagePrice',
+          'discount', 'totalPaid', 'paymentMethod', 'startDate', 'endDate',
+          'paymentStatus', 'membershipStatus', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'memberCode', 'barcodeToken', 'fullName', 'nikMasked', 'birthPlace', 'birthDate',
+          'gender', 'address', 'rtRw', 'kelurahan', 'kecamatan', 'city', 'province',
+          'phone', 'email', 'photoUrl', 'registrationDate', 'packageId', 'packageName',
+          'durationDays', 'packagePrice', 'discount', 'totalPaid', 'paymentMethod',
+          'startDate', 'endDate', 'paymentStatus', 'membershipStatus',
+          'createdBy', 'createdByName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.memberCode is string && data.memberCode.size() >= 3 && data.memberCode.size() <= 40 && data.memberCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.barcodeToken is string && data.barcodeToken.size() >= 6 && data.barcodeToken.size() <= 64 && data.barcodeToken.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 150 &&
+        data.nikMasked is string && data.nikMasked.size() >= 4 && data.nikMasked.size() <= 24 &&
+        (!('birthPlace' in data) || (data.birthPlace is string && data.birthPlace.size() <= 100)) &&
+        (!('birthDate' in data) || (data.birthDate is string && data.birthDate.size() <= 20)) &&
+        data.gender in ['Laki-laki', 'Perempuan'] &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 300)) &&
+        (!('rtRw' in data) || (data.rtRw is string && data.rtRw.size() <= 20)) &&
+        (!('kelurahan' in data) || (data.kelurahan is string && data.kelurahan.size() <= 100)) &&
+        (!('kecamatan' in data) || (data.kecamatan is string && data.kecamatan.size() <= 100)) &&
+        (!('city' in data) || (data.city is string && data.city.size() <= 100)) &&
+        (!('province' in data) || (data.province is string && data.province.size() <= 100)) &&
+        data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 30 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 150)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 250000)) &&
+        data.registrationDate is string && data.registrationDate.size() >= 8 && data.registrationDate.size() <= 20 &&
+        isValidId(data.packageId) &&
+        data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 80 &&
+        data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 3650 &&
+        (data.packagePrice is int || data.packagePrice is float) && data.packagePrice >= 0 &&
+        (data.discount is int || data.discount is float) && data.discount >= 0 &&
+        (data.totalPaid is int || data.totalPaid is float) && data.totalPaid >= 0 &&
+        data.paymentMethod in ['Tunai', 'Transfer Bank', 'QRIS', 'Kartu Debit/Kredit'] &&
+        data.startDate is string && data.startDate.size() >= 8 && data.startDate.size() <= 20 &&
+        data.endDate is string && data.endDate.size() >= 8 && data.endDate.size() <= 20 &&
+        data.paymentStatus in ['Lunas', 'Belum Lunas', 'DP'] &&
+        data.membershipStatus in ['active', 'inactive'] &&
+        isValidId(data.createdBy) &&
+        data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMemberPrivateIdentity(data) {
+      return data.keys().hasAll(['nik', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['nik', 'ktpPhotoUrl', 'updatedBy', 'updatedAt']) &&
+        data.nik is string && data.nik.size() == 16 && data.nik.matches('^[0-9]{16}$') &&
+        (!('ktpPhotoUrl' in data) || (data.ktpPhotoUrl is string && data.ktpPhotoUrl.size() <= 450000)) &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+          'memberId', 'memberCode', 'memberName', 'type', 'packageId', 'packageName',
+          'durationDays', 'amount', 'discount', 'totalPaid', 'paymentMethod',
+          'paymentStatus', 'newStartDate', 'newEndDate', 'transactionDate',
+          'processedBy', 'processedByName', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'memberId', 'memberCode', 'memberName', 'type', 'packageId', 'packageName',
+          'durationDays', 'amount', 'discount', 'totalPaid', 'paymentMethod',
+          'paymentStatus', 'previousEndDate', 'newStartDate', 'newEndDate', 'notes',
+          'transactionDate', 'processedBy', 'processedByName', 'createdAt'
+        ]) &&
+        isValidId(data.memberId) &&
+        data.memberCode is string && data.memberCode.size() >= 1 && data.memberCode.size() <= 40 &&
+        data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 150 &&
+        data.type in ['Pendaftaran Baru', 'Perpanjangan', 'Pembayaran'] &&
+        isValidId(data.packageId) &&
+        data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 80 &&
+        data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 3650 &&
+        (data.amount is int || data.amount is float) && data.amount >= 0 &&
+        (data.discount is int || data.discount is float) && data.discount >= 0 &&
+        (data.totalPaid is int || data.totalPaid is float) && data.totalPaid >= 0 &&
+        data.paymentMethod in ['Tunai', 'Transfer Bank', 'QRIS', 'Kartu Debit/Kredit'] &&
+        data.paymentStatus in ['Lunas', 'Belum Lunas', 'DP'] &&
+        (!('previousEndDate' in data) || (data.previousEndDate is string && data.previousEndDate.size() <= 20)) &&
+        data.newStartDate is string && data.newStartDate.size() >= 8 && data.newStartDate.size() <= 20 &&
+        data.newEndDate is string && data.newEndDate.size() >= 8 && data.newEndDate.size() <= 20 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+        data.transactionDate is string && data.transactionDate.size() >= 8 && data.transactionDate.size() <= 20 &&
+        isValidId(data.processedBy) &&
+        data.processedByName is string && data.processedByName.size() >= 1 && data.processedByName.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRenewal(data) {
+      return data.keys().hasAll([
+          'memberId', 'memberCode', 'memberName', 'packageId', 'packageName',
+          'durationDays', 'previousEndDate', 'newStartDate', 'newEndDate',
+          'amount', 'discount', 'totalPaid', 'paymentMethod', 'transactionId',
+          'processedBy', 'processedByName', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'memberId', 'memberCode', 'memberName', 'packageId', 'packageName',
+          'durationDays', 'previousEndDate', 'newStartDate', 'newEndDate',
+          'amount', 'discount', 'totalPaid', 'paymentMethod', 'transactionId',
+          'processedBy', 'processedByName', 'createdAt'
+        ]) &&
+        isValidId(data.memberId) &&
+        data.memberCode is string && data.memberCode.size() >= 1 && data.memberCode.size() <= 40 &&
+        data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 150 &&
+        isValidId(data.packageId) &&
+        data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 80 &&
+        data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 3650 &&
+        data.previousEndDate is string && data.previousEndDate.size() <= 20 &&
+        data.newStartDate is string && data.newStartDate.size() >= 8 && data.newStartDate.size() <= 20 &&
+        data.newEndDate is string && data.newEndDate.size() >= 8 && data.newEndDate.size() <= 20 &&
+        (data.amount is int || data.amount is float) && data.amount >= 0 &&
+        (data.discount is int || data.discount is float) && data.discount >= 0 &&
+        (data.totalPaid is int || data.totalPaid is float) && data.totalPaid >= 0 &&
+        data.paymentMethod in ['Tunai', 'Transfer Bank', 'QRIS', 'Kartu Debit/Kredit'] &&
+        isValidId(data.transactionId) &&
+        isValidId(data.processedBy) &&
+        data.processedByName is string && data.processedByName.size() >= 1 && data.processedByName.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidScanLog(data) {
+      return data.keys().hasAll(['scannedCode', 'resultStatus', 'scannedBy', 'scannedByName', 'scannedAt']) &&
+        data.keys().hasOnly([
+          'scannedCode', 'memberId', 'memberCode', 'memberName', 'packageName',
+          'endDate', 'daysRemaining', 'resultStatus', 'scannedBy', 'scannedByName', 'scannedAt'
+        ]) &&
+        data.scannedCode is string && data.scannedCode.size() >= 1 && data.scannedCode.size() <= 100 &&
+        (!('memberId' in data) || (data.memberId is string && data.memberId.size() <= 128)) &&
+        (!('memberCode' in data) || (data.memberCode is string && data.memberCode.size() <= 40)) &&
+        (!('memberName' in data) || (data.memberName is string && data.memberName.size() <= 150)) &&
+        (!('packageName' in data) || (data.packageName is string && data.packageName.size() <= 80)) &&
+        (!('endDate' in data) || (data.endDate is string && data.endDate.size() <= 20)) &&
+        (!('daysRemaining' in data) || data.daysRemaining is int) &&
+        data.resultStatus in ['AKTIF', 'AKAN_HABIS', 'KEDALUWARSA', 'TIDAK_DITEMUKAN'] &&
+        isValidId(data.scannedBy) &&
+        data.scannedByName is string && data.scannedByName.size() >= 1 && data.scannedByName.size() <= 120 &&
+        data.scannedAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['actorUid', 'actorName', 'actorRole', 'action', 'targetType', 'details', 'createdAt']) &&
+        data.keys().hasOnly(['actorUid', 'actorName', 'actorRole', 'action', 'targetType', 'targetId', 'details', 'createdAt']) &&
+        isValidId(data.actorUid) &&
+        data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120 &&
+        data.actorRole in ['super_admin', 'admin', 'kasir'] &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 100 &&
+        data.targetType is string && data.targetType.size() >= 1 && data.targetType.size() <= 60 &&
+        (!('targetId' in data) || (data.targetId is string && data.targetId.size() <= 128)) &&
+        data.details is string && data.details.size() >= 1 && data.details.size() <= 400 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidGymSettings(data) {
+      return data.keys().hasAll(['gymName', 'expiringThresholdDays', 'enableScanSound', 'enableNotifications', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'gymName', 'tagline', 'logoUrl', 'address', 'whatsapp',
+          'expiringThresholdDays', 'enableScanSound', 'enableNotifications',
+          'showPhotoOnCard', 'showQrOnCard', 'showBarcodeOnCard',
+          'cardFooterNote', 'printerPaperSize', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.gymName is string && data.gymName.size() >= 1 && data.gymName.size() <= 80 &&
+        (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 120)) &&
+        (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 250000)) &&
+        (!('address' in data) || (data.address is string && data.address.size() <= 300)) &&
+        (!('whatsapp' in data) || (data.whatsapp is string && data.whatsapp.size() <= 30)) &&
+        data.expiringThresholdDays is int && data.expiringThresholdDays >= 1 && data.expiringThresholdDays <= 90 &&
+        data.enableScanSound is bool &&
+        data.enableNotifications is bool &&
+        (!('showPhotoOnCard' in data) || data.showPhotoOnCard is bool) &&
+        (!('showQrOnCard' in data) || data.showQrOnCard is bool) &&
+        (!('showBarcodeOnCard' in data) || data.showBarcodeOnCard is bool) &&
+        (!('cardFooterNote' in data) || (data.cardFooterNote is string && data.cardFooterNote.size() <= 250)) &&
+        (!('printerPaperSize' in data) || (data.printerPaperSize is string && data.printerPaperSize.size() <= 40)) &&
+        isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    // 1. Admins collection
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && (request.auth.uid == adminId || isSuperAdmin());
+      allow list: if isSignedIn() && (isSuperAdmin() || resource.data.uid == request.auth.uid);
+
+      allow create: if isValidId(adminId) && isSignedIn() && isValidAdminUser(incoming()) &&
+        incoming().uid == adminId &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (isBootstrapSuperAdmin() && incoming().role == 'super_admin' && incoming().status == 'active') ||
+          (
+            exists(/databases/$(database)/documents/adminInvites/$(request.auth.token.email)) &&
+            get(/databases/$(database)/documents/adminInvites/$(request.auth.token.email)).data.status == 'pending' &&
+            get(/databases/$(database)/documents/adminInvites/$(request.auth.token.email)).data.role == incoming().role &&
+            incoming().email == request.auth.token.email &&
+            incoming().status == 'active'
+          )
+        );
+
+      allow update: if isValidId(adminId) && isSignedIn() && isValidAdminUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isSuperAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'status', 'phone', 'photoUrl', 'updatedAt'])) ||
+          (request.auth.uid == adminId && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'photoUrl', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(adminId) && isSuperAdmin() && adminId != request.auth.uid;
+    }
+
+    // 2. Admin Invites collection
+    match /adminInvites/{inviteEmail} {
+      allow get: if isValidEmailKey(inviteEmail) && isSignedIn() && (isSuperAdmin() || request.auth.token.email == inviteEmail);
+      allow list: if isSignedIn() && (isSuperAdmin() || resource.data.email == request.auth.token.email);
+
+      allow create: if isValidEmailKey(inviteEmail) && isSuperAdmin() && isValidAdminInvite(incoming()) &&
+        incoming().email == inviteEmail &&
+        incoming().invitedBy == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidEmailKey(inviteEmail) && isSignedIn() && isValidAdminInvite(incoming()) &&
+        incoming().email == existing().email &&
+        incoming().invitedBy == existing().invitedBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isSuperAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'status', 'updatedAt'])) ||
+          (request.auth.token.email == inviteEmail && existing().status == 'pending' && incoming().status == 'claimed' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+
+      allow delete: if isValidEmailKey(inviteEmail) && isSuperAdmin();
+    }
+
+    // 3. Membership Packages
+    match /packages/{packageId} {
+      allow get: if isValidId(packageId) && isActiveStaff();
+      allow list: if isActiveStaff() && resource.data.durationDays >= 1;
+
+      allow create: if isValidId(packageId) && isAdminOrSuper() && isValidPackage(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(packageId) && isAdminOrSuper() && isValidPackage(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'durationDays', 'price', 'description', 'isActive', 'updatedAt']);
+
+      allow delete: if isValidId(packageId) && isAdminOrSuper();
+    }
+
+    // 4. Members
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && isActiveStaff();
+      allow list: if isActiveStaff() && resource.data.memberCode is string;
+
+      allow create: if isValidId(memberId) && isActiveStaff() && isValidMember(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(memberId) && isActiveStaff() && isValidMember(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdByName == existing().createdByName &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (isAdminOrSuper() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'nikMasked', 'birthPlace', 'birthDate', 'gender', 'address', 'rtRw',
+            'kelurahan', 'kecamatan', 'city', 'province', 'phone', 'email', 'photoUrl',
+            'packageId', 'packageName', 'durationDays', 'packagePrice', 'discount',
+            'totalPaid', 'paymentMethod', 'startDate', 'endDate', 'paymentStatus',
+            'membershipStatus', 'updatedAt'
+          ])) ||
+          (incoming().diff(existing()).affectedKeys().hasOnly([
+            'packageId', 'packageName', 'durationDays', 'packagePrice', 'discount',
+            'totalPaid', 'paymentMethod', 'startDate', 'endDate', 'paymentStatus',
+            'membershipStatus', 'updatedAt'
+          ]))
+        );
+
+      allow delete: if isValidId(memberId) && isAdminOrSuper();
+
+      // Isolated PII subcollection: Full 16-digit NIK & KTP photo
+      match /private/{docId} {
+        allow get: if isValidId(memberId) && isValidId(docId) && isAdminOrSuper();
+        allow list: if false;
+
+        allow create: if isValidId(memberId) && isValidId(docId) && isActiveStaff() &&
+          isValidMemberPrivateIdentity(incoming()) &&
+          incoming().updatedBy == request.auth.uid &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidId(memberId) && isValidId(docId) && isAdminOrSuper() &&
+          isValidMemberPrivateIdentity(incoming()) &&
+          incoming().updatedBy == request.auth.uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['nik', 'ktpPhotoUrl', 'updatedBy', 'updatedAt']);
+
+        allow delete: if isValidId(memberId) && isValidId(docId) && isAdminOrSuper();
+      }
+    }
+
+    // 5. Transactions
+    match /transactions/{transactionId} {
+      allow get: if isValidId(transactionId) && isActiveStaff();
+      allow list: if isActiveStaff() && resource.data.memberId is string;
+
+      allow create: if isValidId(transactionId) && isActiveStaff() && isValidTransaction(incoming()) &&
+        incoming().processedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (exists(/databases/$(database)/documents/members/$(incoming().memberId)) ||
+         existsAfter(/databases/$(database)/documents/members/$(incoming().memberId)));
+
+      allow update: if isValidId(transactionId) && isSuperAdmin() && isValidTransaction(incoming()) &&
+        incoming().processedBy == existing().processedBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['paymentStatus', 'notes']);
+
+      allow delete: if isValidId(transactionId) && isSuperAdmin();
+    }
+
+    // 6. Renewals
+    match /renewals/{renewalId} {
+      allow get: if isValidId(renewalId) && isActiveStaff();
+      allow list: if isActiveStaff() && resource.data.memberId is string;
+
+      allow create: if isValidId(renewalId) && isActiveStaff() && isValidRenewal(incoming()) &&
+        incoming().processedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (exists(/databases/$(database)/documents/members/$(incoming().memberId)) ||
+         existsAfter(/databases/$(database)/documents/members/$(incoming().memberId)));
+
+      allow update: if false;
+      allow delete: if isValidId(renewalId) && isSuperAdmin();
+    }
+
+    // 7. Scan Logs
+    match /scanLogs/{scanId} {
+      allow get: if isValidId(scanId) && isActiveStaff();
+      allow list: if isActiveStaff() && resource.data.scannedBy is string;
+
+      allow create: if isValidId(scanId) && isActiveStaff() && isValidScanLog(incoming()) &&
+        incoming().scannedBy == request.auth.uid &&
+        incoming().scannedAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(scanId) && isSuperAdmin();
+    }
+
+    // 8. Activity Logs
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && isAdminOrSuper();
+      allow list: if isAdminOrSuper() || (isActiveStaff() && resource.data.actorUid == request.auth.uid);
+
+      allow create: if isValidId(logId) && isActiveStaff() && isValidActivityLog(incoming()) &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(logId) && isSuperAdmin();
+    }
+
+    // 9. Settings
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isActiveStaff();
+      allow list: if false;
+
+      allow create: if isValidId(settingId) && isAdminOrSuper() && isValidGymSettings(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(settingId) && isSuperAdmin() && isValidGymSettings(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'gymName', 'tagline', 'logoUrl', 'address', 'whatsapp',
+          'expiringThresholdDays', 'enableScanSound', 'enableNotifications',
+          'showPhotoOnCard', 'showQrOnCard', 'showBarcodeOnCard',
+          'cardFooterNote', 'printerPaperSize', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}

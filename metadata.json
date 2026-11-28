@@ -1,0 +1,6 @@
+{
+  "name": "SUNS GYM – Membership Management System",
+  "description": "Aplikasi manajemen keanggotaan gym profesional dengan pemindaian KTP otomatis (OCR), pembuatan & pencetakan kartu member barcode, serta pemindaian masa aktif real-time.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

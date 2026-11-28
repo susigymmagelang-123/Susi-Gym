@@ -1,0 +1,323 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Akun staf pengelola SUNS GYM dengan hak akses berbasis peran.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "kasir"] },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "phone": { "type": "string", "maxLength": 30 },
+        "photoUrl": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "AdminInvite": {
+      "title": "AdminInvite",
+      "description": "Undangan email staf yang diotorisasi oleh Super Admin.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "kasir"] },
+        "status": { "type": "string", "enum": ["pending", "claimed", "revoked"] },
+        "invitedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "displayName", "role", "status", "invitedBy", "createdAt", "updatedAt"]
+    },
+    "MembershipPackage": {
+      "title": "MembershipPackage",
+      "description": "Paket keanggotaan SUNS GYM beserta durasi dan tarif.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "durationDays": { "type": "integer" },
+        "price": { "type": "number" },
+        "description": { "type": "string", "maxLength": 300 },
+        "isActive": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "durationDays", "price", "isActive", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "Data keanggotaan member SUNS GYM (NIK lengkap dan foto KTP diisolasi pada subkoleksi privat).",
+      "type": "object",
+      "properties": {
+        "memberCode": { "type": "string", "minLength": 3, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "barcodeToken": { "type": "string", "minLength": 6, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "nikMasked": { "type": "string", "minLength": 4, "maxLength": 24 },
+        "birthPlace": { "type": "string", "maxLength": 100 },
+        "birthDate": { "type": "string", "maxLength": 20 },
+        "gender": { "type": "string", "enum": ["Laki-laki", "Perempuan"] },
+        "address": { "type": "string", "maxLength": 300 },
+        "rtRw": { "type": "string", "maxLength": 20 },
+        "kelurahan": { "type": "string", "maxLength": 100 },
+        "kecamatan": { "type": "string", "maxLength": 100 },
+        "city": { "type": "string", "maxLength": 100 },
+        "province": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 150 },
+        "photoUrl": { "type": "string", "maxLength": 250000 },
+        "registrationDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "packageId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "packageName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "durationDays": { "type": "integer" },
+        "packagePrice": { "type": "number" },
+        "discount": { "type": "number" },
+        "totalPaid": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["Tunai", "Transfer Bank", "QRIS", "Kartu Debit/Kredit"] },
+        "startDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "endDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "paymentStatus": { "type": "string", "enum": ["Lunas", "Belum Lunas", "DP"] },
+        "membershipStatus": { "type": "string", "enum": ["active", "inactive"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "memberCode",
+        "barcodeToken",
+        "fullName",
+        "nikMasked",
+        "gender",
+        "phone",
+        "registrationDate",
+        "packageId",
+        "packageName",
+        "durationDays",
+        "packagePrice",
+        "discount",
+        "totalPaid",
+        "paymentMethod",
+        "startDate",
+        "endDate",
+        "paymentStatus",
+        "membershipStatus",
+        "createdBy",
+        "createdByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MemberPrivateIdentity": {
+      "title": "MemberPrivateIdentity",
+      "description": "Data sensitif KTP (NIK 16 digit & foto KTP) khusus admin berwenang.",
+      "type": "object",
+      "properties": {
+        "nik": { "type": "string", "minLength": 16, "maxLength": 16, "pattern": "^[0-9]{16}$" },
+        "ktpPhotoUrl": { "type": "string", "maxLength": 450000 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nik", "updatedBy", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Catatan transaksi pembayaran pendaftaran dan perpanjangan membership.",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memberCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "memberName": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "type": { "type": "string", "enum": ["Pendaftaran Baru", "Perpanjangan", "Pembayaran"] },
+        "packageId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "packageName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "durationDays": { "type": "integer" },
+        "amount": { "type": "number" },
+        "discount": { "type": "number" },
+        "totalPaid": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["Tunai", "Transfer Bank", "QRIS", "Kartu Debit/Kredit"] },
+        "paymentStatus": { "type": "string", "enum": ["Lunas", "Belum Lunas", "DP"] },
+        "previousEndDate": { "type": "string", "maxLength": 20 },
+        "newStartDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "newEndDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "transactionDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "processedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "processedByName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "memberId",
+        "memberCode",
+        "memberName",
+        "type",
+        "packageId",
+        "packageName",
+        "durationDays",
+        "amount",
+        "discount",
+        "totalPaid",
+        "paymentMethod",
+        "paymentStatus",
+        "newStartDate",
+        "newEndDate",
+        "transactionDate",
+        "processedBy",
+        "processedByName",
+        "createdAt"
+      ]
+    },
+    "Renewal": {
+      "title": "Renewal",
+      "description": "Riwayat perpanjangan masa aktif member.",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memberCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "memberName": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "packageId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "packageName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "durationDays": { "type": "integer" },
+        "previousEndDate": { "type": "string", "maxLength": 20 },
+        "newStartDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "newEndDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "amount": { "type": "number" },
+        "discount": { "type": "number" },
+        "totalPaid": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["Tunai", "Transfer Bank", "QRIS", "Kartu Debit/Kredit"] },
+        "transactionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "processedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "processedByName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "memberId",
+        "memberCode",
+        "memberName",
+        "packageId",
+        "packageName",
+        "durationDays",
+        "previousEndDate",
+        "newStartDate",
+        "newEndDate",
+        "amount",
+        "discount",
+        "totalPaid",
+        "paymentMethod",
+        "transactionId",
+        "processedBy",
+        "processedByName",
+        "createdAt"
+      ]
+    },
+    "ScanLog": {
+      "title": "ScanLog",
+      "description": "Log pemindaian barcode kartu member oleh petugas.",
+      "type": "object",
+      "properties": {
+        "scannedCode": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "memberId": { "type": "string", "maxLength": 128 },
+        "memberCode": { "type": "string", "maxLength": 40 },
+        "memberName": { "type": "string", "maxLength": 150 },
+        "packageName": { "type": "string", "maxLength": 80 },
+        "endDate": { "type": "string", "maxLength": 20 },
+        "daysRemaining": { "type": "integer" },
+        "resultStatus": { "type": "string", "enum": ["AKTIF", "AKAN_HABIS", "KEDALUWARSA", "TIDAK_DITEMUKAN"] },
+        "scannedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "scannedByName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "scannedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "scannedCode",
+        "resultStatus",
+        "scannedBy",
+        "scannedByName",
+        "scannedAt"
+      ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Riwayat aktivitas admin dan kasir di sistem.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "actorRole": { "type": "string", "enum": ["super_admin", "admin", "kasir"] },
+        "action": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "targetType": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "actorName", "actorRole", "action", "targetType", "details", "createdAt"]
+    },
+    "GymSettings": {
+      "title": "GymSettings",
+      "description": "Pengaturan utama aplikasi SUNS GYM.",
+      "type": "object",
+      "properties": {
+        "gymName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "tagline": { "type": "string", "maxLength": 120 },
+        "logoUrl": { "type": "string", "maxLength": 250000 },
+        "address": { "type": "string", "maxLength": 300 },
+        "whatsapp": { "type": "string", "maxLength": 30 },
+        "expiringThresholdDays": { "type": "integer" },
+        "enableScanSound": { "type": "boolean" },
+        "enableNotifications": { "type": "boolean" },
+        "showPhotoOnCard": { "type": "boolean" },
+        "showQrOnCard": { "type": "boolean" },
+        "showBarcodeOnCard": { "type": "boolean" },
+        "cardFooterNote": { "type": "string", "maxLength": 250 },
+        "printerPaperSize": { "type": "string", "maxLength": 40 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["gymName", "expiringThresholdDays", "enableScanSound", "enableNotifications", "updatedBy", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Dokumen profil dan peran staf pengelola SUNS GYM."
+    },
+    "/adminInvites/{inviteEmail}": {
+      "schema": { "$ref": "#/entities/AdminInvite" },
+      "description": "Daftar email staf yang diotorisasi oleh Super Admin."
+    },
+    "/packages/{packageId}": {
+      "schema": { "$ref": "#/entities/MembershipPackage" },
+      "description": "Pilihan paket membership SUNS GYM."
+    },
+    "/members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Database anggota SUNS GYM dengan NIK tersamar."
+    },
+    "/members/{memberId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/MemberPrivateIdentity" },
+      "description": "Data KTP privat anggota (NIK lengkap dan foto KTP) khusus Admin/Super Admin."
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Riwayat transaksi pendaftaran dan perpanjangan membership."
+    },
+    "/renewals/{renewalId}": {
+      "schema": { "$ref": "#/entities/Renewal" },
+      "description": "Riwayat perpanjangan masa aktif keanggotaan."
+    },
+    "/scanLogs/{scanId}": {
+      "schema": { "$ref": "#/entities/ScanLog" },
+      "description": "Riwayat pemindaian barcode kartu member."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Log audit aktivitas admin dan kasir."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/GymSettings" },
+      "description": "Pengaturan global aplikasi SUNS GYM."
+    }
+  }
+}
